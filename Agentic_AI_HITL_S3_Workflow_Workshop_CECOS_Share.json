@@ -1,0 +1,253 @@
+{
+  "name": "Agentic_AI_HITL_S3_Workflow_Workshop_CECOS",
+  "nodes": [
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json[\"Key\"] || $json[\"key\"] || $json[\"KeyName\"] }}",
+              "operation": "endsWith",
+              "value2": ".png"
+            }
+          ]
+        }
+      },
+      "id": "861883d0-e2e0-4f11-99ab-ca7537ca3301",
+      "name": "IF is PNG",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        48,
+        32
+      ]
+    },
+    {
+      "parameters": {
+        "path": "approve",
+        "options": {}
+      },
+      "id": "1623eaa0-744b-454f-aa41-92da423c25a1",
+      "name": "Webhook Approve",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        -176,
+        256
+      ],
+      "webhookId": "583a25e0-4af4-4838-b7a5-dbcbfa097f94"
+    },
+    {
+      "parameters": {
+        "path": "reject",
+        "options": {}
+      },
+      "id": "0efcb79b-fa0a-45fa-b1f2-2db69a47b1bd",
+      "name": "Webhook Reject",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        -176,
+        448
+      ],
+      "webhookId": "2ea8e02f-1d18-46ea-b89d-ff3a1f4e347d"
+    },
+    {
+      "parameters": {
+        "keepOnlySet": true,
+        "values": {
+          "string": [
+            {
+              "name": "key_raw",
+              "value": "={{ $json[\"query\"]?.key || $json[\"body\"]?.key || $json[\"Key\"] || $json[\"key\"] || '' }}"
+            },
+            {
+              "name": "key_filename",
+              "value": "={{ ($json[\"query\"]?.key || $json[\"body\"]?.key || $json[\"Key\"] || $json[\"key\"] || '').split('/').pop() }}"
+            },
+            {
+              "name": "decision",
+              "value": "={{ $node[\"Webhook Approve\"] ? 'approved' : ($node[\"Webhook Reject\"] ? 'rejected' : ($json[\"body\"]?.decision || 'unknown')) }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "82ea3f6e-5d5c-4d0a-8498-cf0b222a31cc",
+      "name": "Normalize Webhook",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [
+        48,
+        352
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "upload",
+        "bucketName": "s3-intellivision-bucket-1",
+        "fileName": "={{ 'review_logs/' + ($json[\"key_filename\"] || 'unknown') + '.txt' }}",
+        "binaryData": false,
+        "fileContent": "={{ ($json[\"key_filename\"] || 'unknown') + ' -> ' + ($json[\"decision\"] || 'unknown') }}",
+        "additionalFields": {}
+      },
+      "id": "2b325d6f-ae64-4ea2-9313-d67c3c75a027",
+      "name": "Write Decision to S3",
+      "type": "n8n-nodes-base.s3",
+      "typeVersion": 1,
+      "position": [
+        272,
+        256
+      ],
+      "credentials": {
+        "s3": {
+          "id": "NqTkFWLX1LDIVr3C",
+          "name": "S3 account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "bucket",
+        "operation": "search",
+        "bucketName": "s3-intellivision-bucket-1",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.awsS3",
+      "typeVersion": 2,
+      "position": [
+        -176,
+        32
+      ],
+      "id": "38aa01f4-7198-4c78-9602-411952383258",
+      "name": "Search a bucket",
+      "credentials": {
+        "aws": {
+          "id": "Ych71lDYacsnZuoK",
+          "name": "AWS account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fromEmail": "darnajam72@gmail.com",
+        "toEmail": "darnajam72@yahoo.com",
+        "subject": "=🩺 New AI Result Ready for Review: {{$json[\"Key\"] || $json[\"key\"]}}",
+        "html": "=<p>A new AI result is available:</p>\n\n<p>\n  <a href=\"{{$json['presignedUrl']}}\" target=\"_blank\">\n    🔍 View Image\n  </a>\n</p>\n\n<p>\n  <a href=\"https://tutoraioirrc.app.n8n.cloud/webhook-test/approve?key={{encodeURIComponent($json['Key'] || $json['key'])}}\"\n     style=\"background-color:#4CAF50;color:white;padding:8px 16px;text-decoration:none;border-radius:4px;\">\n     ✅ Approve\n  </a>\n\n  <a href=\"https://tutoraioirrc.app.n8n.cloud/webhook-test/reject?key={{encodeURIComponent($json['Key'] || $json['key'])}}\"\n     style=\"background-color:#f44336;color:white;padding:8px 16px;text-decoration:none;border-radius:4px;margin-left:10px;\">\n     ❌ Reject\n  </a>\n</p>\n",
+        "options": {}
+      },
+      "id": "48c282c0-a819-4bcc-96ad-433b949c554a",
+      "name": "Notify Reviewer (Email)",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 1,
+      "position": [
+        272,
+        32
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "XMRLHhpn7YtxR7Sg",
+          "name": "SMTP account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "copy",
+        "sourcePath": "/s3-intellivision-bucket-1/results/input_c34940be.png",
+        "destinationPath": "/s3-intellivision-bucket-1/approved/input_c34940be.png",
+        "additionalFields": {
+          "grantFullControl": true
+        }
+      },
+      "type": "n8n-nodes-base.awsS3",
+      "typeVersion": 2,
+      "position": [
+        480,
+        464
+      ],
+      "id": "cbd812c3-2f8f-4e5f-9cd4-7d920cc0b5d9",
+      "name": "Copy a file",
+      "credentials": {
+        "aws": {
+          "id": "Ych71lDYacsnZuoK",
+          "name": "AWS account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "IF is PNG": {
+      "main": [
+        [
+          {
+            "node": "Notify Reviewer (Email)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook Approve": {
+      "main": [
+        [
+          {
+            "node": "Normalize Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook Reject": {
+      "main": [
+        [
+          {
+            "node": "Normalize Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Webhook": {
+      "main": [
+        [
+          {
+            "node": "Write Decision to S3",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Copy a file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search a bucket": {
+      "main": [
+        [
+          {
+            "node": "IF is PNG",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "217fc5e9-2375-46ce-b406-c6508692024a",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "3d22e2932207a3970782bb91c9904c942bca75e0d5a6b1bbbe305227f4497b96"
+  },
+  "id": "9RnixAAxwrd46vyf",
+  "tags": []
+}
